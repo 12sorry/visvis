@@ -1,0 +1,126 @@
+@import "tailwindcss";
+
+:root,
+[data-theme="light"] {
+  --bg-canvas: #f6f7f9;
+  --bg-surface: #ffffff;
+  --bg-elevated: #f1f5f9;
+  --bg-hover: #e2e8f0;
+  --border-subtle: #e2e8f0;
+  --border-strong: #cbd5e1;
+  --text-primary: #0f172a;
+  --text-secondary: #475569;
+  --text-muted: #94a3b8;
+  --accent-primary: #0d9488;
+  --accent-primary-hover: #0f766e;
+  --accent-soft: rgba(13, 148, 136, 0.12);
+  --grid-dot: #cbd5e1;
+  --edge-stroke: #94a3b8;
+  --edge-active: #0d9488;
+  --node-shadow: 0 4px 16px -4px rgba(15, 23, 42, 0.08), 0 1px 3px rgba(15, 23, 42, 0.05);
+  --type-string: #047857;
+  --type-number: #d97706;
+  --type-boolean: #7c3aed;
+  --type-null: #64748b;
+  --type-key: #0284c7;
+  --type-object: #0d9488;
+  --type-array: #ea580c;
+  --danger: #e11d48;
+  --warning: #d97706;
+  color-scheme: light;
+}
+
+[data-theme="dark"] {
+  --bg-canvas: #0b0e14;
+  --bg-surface: #111622;
+  --bg-elevated: #171d2c;
+  --bg-hover: #1f273a;
+  --border-subtle: #1e2638;
+  --border-strong: #2d3852;
+  --text-primary: #f1f5f9;
+  --text-secondary: #94a3b8;
+  --text-muted: #64748b;
+  --accent-primary: #14b8a6;
+  --accent-primary-hover: #2dd4bf;
+  --accent-soft: rgba(20, 184, 166, 0.15);
+  --grid-dot: #1e2638;
+  --edge-stroke: #3b4764;
+  --edge-active: #2dd4bf;
+  --node-shadow: 0 8px 24px -4px rgba(0, 0, 0, 0.45), 0 1px 3px rgba(0, 0, 0, 0.3);
+  --type-string: #34d399;
+  --type-number: #fbbf24;
+  --type-boolean: #c084fc;
+  --type-null: #94a3b8;
+  --type-key: #38bdf8;
+  --type-object: #2dd4bf;
+  --type-array: #fb923c;
+  --danger: #fb7185;
+  --warning: #fbbf24;
+  color-scheme: dark;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  background-color: var(--bg-canvas);
+  color: var(--text-primary);
+}
+
+.font-mono {
+  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+/* Scrollbar styling */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--border-strong);
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--text-muted);
+}
+
+/* React Flow adjustments */
+.react-flow__node {
+  border-radius: 12px;
+}
+.react-flow__edge-path {
+  transition: stroke 150ms ease, stroke-width 150ms ease;
+}
+.react-flow__minimap {
+  background-color: var(--bg-surface) !important;
+  border: 1px solid var(--border-subtle) !important;
+  border-radius: 12px !important;
+  overflow: hidden;
+  box-shadow: var(--node-shadow);
+}
+.react-flow__attribution {
+  display: none !important;
+}
+
+/* CodeMirror full-height container */
+.cm-editor {
+  height: 100%;
+  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 13px;
+  background-color: transparent !important;
+}
+.cm-scroller {
+  overflow: auto;
+  line-height: 1.55;
+}
+.cm-focused {
+  outline: none !important;
+}
