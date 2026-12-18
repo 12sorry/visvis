@@ -221,6 +221,7 @@ const GraphCanvasInner: React.FC<GraphCanvasProps> = ({
         maxZoom={2.5}
         nodesDraggable={false}
         nodesConnectable={false}
+        zoomOnDoubleClick={false}
         elementsSelectable
         onPaneClick={() => onSelectNode(null)}
         proOptions={{ hideAttribution: true }}

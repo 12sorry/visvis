@@ -230,6 +230,7 @@ export const DataNode: React.FC<NodeProps> = ({ data, selected }) => {
                   <span
                     onDoubleClick={(e) => {
                       if (typeof row.rawKey !== 'string') return;
+                      e.preventDefault();
                       e.stopPropagation();
                       setDraft(row.rawKey);
                       setEditing({
@@ -238,7 +239,7 @@ export const DataNode: React.FC<NodeProps> = ({ data, selected }) => {
                         oldKey: row.rawKey,
                       });
                     }}
-                    className="nodrag truncate max-w-[130px] cursor-text"
+                    className="nodrag nopan truncate max-w-[130px] cursor-text"
                     style={{ color: 'var(--type-key)' }}
                     title={row.key}
                   >
@@ -258,7 +259,7 @@ export const DataNode: React.FC<NodeProps> = ({ data, selected }) => {
                       if (e.key === 'Escape') setEditing(null);
                     }}
                     onClick={(e) => e.stopPropagation()}
-                    className="nodrag flex-1 min-w-[70px] text-right px-1 py-0 text-[11px] rounded border bg-transparent focus:outline-none"
+                    className="nodrag nopan flex-1 min-w-[70px] text-right px-1 py-0 text-[11px] rounded border bg-transparent focus:outline-none"
                     style={{
                       borderColor: 'var(--accent-primary)',
                       color: 'var(--text-primary)',
@@ -267,6 +268,7 @@ export const DataNode: React.FC<NodeProps> = ({ data, selected }) => {
                 ) : (
                   <div
                     onDoubleClick={(e) => {
+                      e.preventDefault();
                       e.stopPropagation();
                       setDraft(
                         row.value === null
@@ -281,7 +283,7 @@ export const DataNode: React.FC<NodeProps> = ({ data, selected }) => {
                         initial: row.displayValue,
                       });
                     }}
-                    className="nodrag flex items-center gap-1.5 min-w-0 justify-end cursor-text"
+                    className="nodrag nopan flex items-center gap-1.5 min-w-0 justify-end cursor-text"
                     title={row.displayValue}
                   >
                     {row.isColor && (
