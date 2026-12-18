@@ -107,7 +107,14 @@ body,
   box-shadow: var(--node-shadow);
 }
 .react-flow__attribution {
-  display: none !important;
+  background-color: var(--bg-surface) !important;
+  color: var(--text-muted) !important;
+  border-top-left-radius: 8px;
+  font-size: 10px !important;
+  opacity: 0.75;
+}
+.react-flow__attribution a {
+  color: var(--text-secondary) !important;
 }
 
 /* CodeMirror full-height container */

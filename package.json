@@ -2,6 +2,7 @@
   "name": "visvis",
   "private": true,
   "version": "1.0.0",
+  "license": "MIT",
   "type": "module",
   "description": "Client-side visual data studio for interactive diagrams, two-way editing, querying, and conversion across JSON, YAML, XML, CSV, TOML, and JSONL.",
   "scripts": {

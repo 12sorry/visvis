@@ -224,7 +224,6 @@ const GraphCanvasInner: React.FC<GraphCanvasProps> = ({
         zoomOnDoubleClick={false}
         elementsSelectable
         onPaneClick={() => onSelectNode(null)}
-        proOptions={{ hideAttribution: true }}
         fitView
         fitViewOptions={{ padding: 0.16 }}
       >
