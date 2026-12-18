@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
   ChevronDown,
+  Coffee,
   Download,
   FileCode2,
   FolderOpen,
@@ -51,6 +52,7 @@ interface HeaderProps {
   onQuickExportJpeg: () => void;
   onDownloadSource: () => void;
   onShareLink: () => void;
+  onOpenSupportModal: () => void;
 }
 
 const FORMATS: DataFormat[] = ['json', 'yaml', 'xml', 'csv', 'toml', 'jsonl'];
@@ -77,6 +79,7 @@ export const Header: React.FC<HeaderProps> = ({
   onQuickExportJpeg,
   onDownloadSource,
   onShareLink,
+  onOpenSupportModal,
 }) => {
   const [importOpen, setImportOpen] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
@@ -450,6 +453,22 @@ export const Header: React.FC<HeaderProps> = ({
             </div>
           )}
         </div>
+
+        {/* Support / Tip Coffee */}
+        <button
+          type="button"
+          onClick={onOpenSupportModal}
+          title={t.support.buttonTitle}
+          aria-label={t.support.buttonTitle}
+          className="p-1.5 rounded-lg border cursor-pointer transition-colors hover:opacity-90"
+          style={{
+            backgroundColor: 'var(--bg-elevated)',
+            borderColor: 'var(--border-subtle)',
+            color: 'var(--text-secondary)',
+          }}
+        >
+          <Coffee size={15} />
+        </button>
 
         {/* Locale Toggle */}
         <button

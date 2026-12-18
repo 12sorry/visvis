@@ -156,6 +156,15 @@ export interface Translations {
     updatedNode: string;
     invalidUrl: string;
   };
+  support: {
+    buttonTitle: string;
+    modalTitle: string;
+    description: string;
+    networkLabel: string;
+    addressLabel: string;
+    openWallet: string;
+    networkWarning: string;
+  };
 }
 
 export const translations: Record<Locale, Translations> = {
@@ -315,6 +324,17 @@ export const translations: Record<Locale, Translations> = {
       updatedNode: 'Данные обновлены',
       invalidUrl: 'Введите корректный http/https URL',
     },
+    support: {
+      buttonTitle: 'Угостить кофе',
+      modalTitle: 'Поддержать VisVis',
+      description:
+        'VisVis полностью бесплатен, без рекламы, подписок и ограничений, и работает локально в вашем браузере. Если инструмент сэкономил вам время — можно угостить автора кофе.',
+      networkLabel: 'Сеть: TON (TON / USDT-TON)',
+      addressLabel: 'Адрес кошелька TON',
+      openWallet: 'Открыть в TON-кошельке',
+      networkWarning:
+        'Отправляйте только токены в сети The Open Network (TON или USDT в сети TON).',
+    },
   },
   en: {
     appName: 'VisVis',
@@ -471,6 +491,17 @@ export const translations: Record<Locale, Translations> = {
       sorted: 'Keys sorted',
       updatedNode: 'Data updated',
       invalidUrl: 'Enter a valid http/https URL',
+    },
+    support: {
+      buttonTitle: 'Tip for a coffee',
+      modalTitle: 'Support VisVis',
+      description:
+        'VisVis is 100% free, ad-free, unlimited, and runs locally in your browser. If it saved you time, feel free to tip for a coffee.',
+      networkLabel: 'Network: TON (TON / USDT-TON)',
+      addressLabel: 'TON Wallet Address',
+      openWallet: 'Open in TON Wallet',
+      networkWarning:
+        'Please send only assets on The Open Network (TON or USDT on TON).',
     },
   },
 };

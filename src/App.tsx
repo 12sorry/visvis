@@ -39,6 +39,7 @@ import { TableView } from './components/TableView';
 import { ToolsModal } from './components/ToolsModal';
 import { ImportUrlModal } from './components/ImportUrlModal';
 import { ExportModal } from './components/ExportModal';
+import { SupportModal } from './components/SupportModal';
 
 const STORAGE_KEYS = {
   text: 'visvis.v1.text',
@@ -101,6 +102,7 @@ export function App() {
   const [toolsOpen, setToolsOpen] = useState(false);
   const [urlModalOpen, setUrlModalOpen] = useState(false);
   const [exportModalOpen, setExportModalOpen] = useState(false);
+  const [supportModalOpen, setSupportModalOpen] = useState(false);
   const [isDraggingFile, setIsDraggingFile] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const toastTimer = useRef<number | null>(null);
@@ -509,6 +511,7 @@ export function App() {
           downloadTextFile(rawText, `visvis-data.${meta.ext}`, meta.mime);
         }}
         onShareLink={handleShareLink}
+        onOpenSupportModal={() => setSupportModalOpen(true)}
       />
 
       <main className="flex-1 min-h-0 flex overflow-hidden relative">
@@ -704,6 +707,14 @@ export function App() {
           currentFormat={format}
           onClose={() => setExportModalOpen(false)}
           onExported={() => showToast(t.toasts.exported)}
+        />
+      )}
+
+      {supportModalOpen && (
+        <SupportModal
+          t={t}
+          onClose={() => setSupportModalOpen(false)}
+          onCopyText={handleCopyText}
         />
       )}
     </div>
