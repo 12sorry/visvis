@@ -46,6 +46,7 @@ export interface VisNodeData extends Record<string, unknown> {
   rows: NodePropertyRow[];
   childCount: number;
   descendantCount: number;
+  truncatedChildrenCount?: number;
   collapsed: boolean;
   hasChildren: boolean;
   isRoot: boolean;

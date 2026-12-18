@@ -51,6 +51,16 @@ const STORAGE_KEYS = {
 
 const DIRECTIONS: LayoutDirection[] = ['LR', 'TB', 'RL', 'BT'];
 
+const MAX_LOCALSTORAGE_TEXT_CHARS = 1_500_000;
+
+function safeSetLocalStorage(key: string, value: string): void {
+  try {
+    localStorage.setItem(key, value);
+  } catch {
+    // Ignore QuotaExceededError or private browsing storage restrictions
+  }
+}
+
 function getInitialTheme(): ThemeMode {
   const saved = localStorage.getItem(STORAGE_KEYS.theme);
   if (saved === 'light' || saved === 'dark') return saved;
@@ -113,26 +123,28 @@ export function App() {
     toastTimer.current = window.setTimeout(() => setToast(null), 2400);
   }, []);
 
-  // Apply theme to document root & persist preferences
+  // Apply theme to document root & persist preferences safely
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
-    localStorage.setItem(STORAGE_KEYS.theme, theme);
+    safeSetLocalStorage(STORAGE_KEYS.theme, theme);
   }, [theme]);
 
   useEffect(() => {
-    localStorage.setItem(STORAGE_KEYS.locale, locale);
+    safeSetLocalStorage(STORAGE_KEYS.locale, locale);
   }, [locale]);
 
   useEffect(() => {
-    localStorage.setItem(STORAGE_KEYS.format, format);
+    safeSetLocalStorage(STORAGE_KEYS.format, format);
   }, [format]);
 
   useEffect(() => {
-    localStorage.setItem(STORAGE_KEYS.direction, direction);
+    safeSetLocalStorage(STORAGE_KEYS.direction, direction);
   }, [direction]);
 
   useEffect(() => {
-    localStorage.setItem(STORAGE_KEYS.text, rawText);
+    if (rawText.length <= MAX_LOCALSTORAGE_TEXT_CHARS) {
+      safeSetLocalStorage(STORAGE_KEYS.text, rawText);
+    }
   }, [rawText]);
 
   // Hydrate from URL hash if present (#v1= or #v1z=)
@@ -146,10 +158,11 @@ export function App() {
     });
   }, []);
 
-  // Debounced parsing so typing remains buttery smooth
+  // Adaptive debounced parsing so typing remains smooth even on multi-MB files
   const [debouncedText, setDebouncedText] = useState(rawText);
   useEffect(() => {
-    const id = window.setTimeout(() => setDebouncedText(rawText), 140);
+    const delay = rawText.length > 500_000 ? 450 : 140;
+    const id = window.setTimeout(() => setDebouncedText(rawText), delay);
     return () => window.clearTimeout(id);
   }, [rawText]);
 
@@ -170,9 +183,9 @@ export function App() {
   useEffect(() => {
     if (!parsed.ok || parsed.data === undefined) return;
     const len = debouncedText.length;
-    const key = `${format}:${len > 15000 ? 'large' : 'normal'}`;
+    const key = `${format}:${len > 15000 ? `large:${len}` : 'normal'}`;
     if (len > 25000 && dataFingerprintRef.current !== key) {
-      const auto = computeAutoCollapsedIds(parsed.data, 150);
+      const auto = computeAutoCollapsedIds(parsed.data, 120);
       if (auto.size > 0) {
         setCollapsedIds(auto);
         setAutoCollapsedNotice(true);
@@ -185,8 +198,9 @@ export function App() {
     setRawText((prev) => {
       if (prev === nextText) return prev;
       if (recordHistory) {
+        const maxHistory = nextText.length > 300_000 ? 4 : 49;
         setHistory((h) => ({
-          past: [...h.past.slice(-49), prev],
+          past: [...h.past.slice(-maxHistory), prev],
           future: [],
         }));
       }
@@ -373,12 +387,26 @@ export function App() {
     (text: string, filename?: string) => {
       const detected = detectFormat(text, filename);
       setFormat(detected);
-      setCollapsedIds(new Set());
-      setAutoCollapsedNotice(false);
+      // Pre-compute auto-collapse synchronously for large files so first render never stalls
+      if (text.length > 25_000) {
+        const quickParsed = parseData(text, detected);
+        if (quickParsed.ok && quickParsed.data !== undefined) {
+          const auto = computeAutoCollapsedIds(quickParsed.data, 120);
+          setCollapsedIds(auto);
+          setAutoCollapsedNotice(auto.size > 0);
+        } else {
+          setCollapsedIds(new Set());
+          setAutoCollapsedNotice(false);
+        }
+      } else {
+        setCollapsedIds(new Set());
+        setAutoCollapsedNotice(false);
+      }
       setFocusPath([]);
       setSelectedNodeId(null);
       setHighlightedNodeIds(new Set());
-      commitTextChange(text, true);
+      setDebouncedText(text);
+      commitTextChange(text, text.length <= 1_000_000);
     },
     [commitTextChange],
   );

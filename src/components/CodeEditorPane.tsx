@@ -51,7 +51,10 @@ interface CodeEditorPaneProps {
   onClear: () => void;
 }
 
-function getLangExtension(format: DataFormat) {
+const LARGE_EDITOR_THRESHOLD = 400_000;
+
+function getLangExtension(format: DataFormat, isLarge: boolean) {
+  if (isLarge) return [];
   switch (format) {
     case 'json':
     case 'jsonl':
@@ -150,7 +153,7 @@ export const CodeEditorPane: React.FC<CodeEditorPaneProps> = ({
         bracketMatching(),
         highlightSelectionMatches(),
         keymap.of([...defaultKeymap, ...historyKeymap, ...searchKeymap, indentWithTab]),
-        langComp.current.of(getLangExtension(format)),
+        langComp.current.of(getLangExtension(format, value.length > LARGE_EDITOR_THRESHOLD)),
         themeComp.current.of(createEditorTheme(theme)),
         highlightComp.current.of(syntaxHighlighting(createHighlightStyle(theme))),
         EditorView.updateListener.of((update) => {
@@ -182,11 +185,12 @@ export const CodeEditorPane: React.FC<CodeEditorPaneProps> = ({
     }
   }, [value]);
 
+  const isLargeFile = value.length > LARGE_EDITOR_THRESHOLD;
   useEffect(() => {
     viewRef.current?.dispatch({
-      effects: langComp.current.reconfigure(getLangExtension(format)),
+      effects: langComp.current.reconfigure(getLangExtension(format, isLargeFile)),
     });
-  }, [format]);
+  }, [format, isLargeFile]);
 
   useEffect(() => {
     viewRef.current?.dispatch({

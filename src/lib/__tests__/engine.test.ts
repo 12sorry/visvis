@@ -171,6 +171,42 @@ describe('graphBuilder & auto-layout', () => {
     const autoCollapsed = computeAutoCollapsedIds(big, 30);
     expect(autoCollapsed.size).toBeGreaterThan(0);
   });
+
+  it('handles huge wide datasets (5000+ nodes) within render budget and under 250ms', () => {
+    const huge: Record<string, unknown> = {
+      meta: { name: 'stress-test' },
+      groups: Object.fromEntries(
+        Array.from({ length: 800 }, (_, i) => [`g_${i}`, { x: i, y: i * 2 }]),
+      ),
+      nodes: Object.fromEntries(
+        Array.from({ length: 3500 }, (_, i) => [
+          `n_${i}`,
+          { id: i, stats: { hp: i }, links: [i + 1] },
+        ]),
+      ),
+    };
+    const t0 = performance.now();
+    const autoCollapsed = computeAutoCollapsedIds(huge, 120);
+    const graph = buildGraph(huge, {
+      direction: 'LR',
+      collapsedIds: autoCollapsed,
+    });
+    const elapsed = performance.now() - t0;
+
+    expect(autoCollapsed.has(encodeNodeId(['groups']))).toBe(true);
+    expect(autoCollapsed.has(encodeNodeId(['nodes']))).toBe(true);
+    expect(graph.nodes.length).toBeLessThanOrEqual(220);
+    expect(elapsed).toBeLessThan(250);
+
+    // Even if user expands `nodes` (3500 children), buildGraph caps rendered nodes safely
+    const expanded = buildGraph(huge, {
+      direction: 'LR',
+      collapsedIds: new Set([encodeNodeId(['groups'])]),
+    });
+    expect(expanded.nodes.length).toBeLessThanOrEqual(220);
+    const nodesCard = expanded.nodes.find((n) => n.id === encodeNodeId(['nodes']));
+    expect((nodesCard?.data.truncatedChildrenCount ?? 0)).toBeGreaterThan(3000);
+  });
 });
 
 describe('JSONPath engine', () => {

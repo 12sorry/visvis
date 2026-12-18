@@ -330,6 +330,17 @@ export const DataNode: React.FC<NodeProps> = ({ data, selected }) => {
                 : '{}'}
           </div>
         )}
+        {nodeData.truncatedChildrenCount && nodeData.truncatedChildrenCount > 0 ? (
+          <div
+            className="mt-0.5 px-1.5 py-0.5 rounded text-[10px] font-mono text-center"
+            style={{
+              backgroundColor: 'var(--accent-soft)',
+              color: 'var(--accent-primary)',
+            }}
+          >
+            +{nodeData.truncatedChildrenCount} more
+          </div>
+        ) : null}
       </div>
 
       {nodeData.hasChildren && !nodeData.collapsed && (

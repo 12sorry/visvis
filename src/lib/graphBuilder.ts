@@ -25,6 +25,11 @@ const NODE_MAX_WIDTH = 360;
 const HEADER_HEIGHT = 38;
 const ROW_HEIGHT = 25;
 const FOOTER_PADDING = 10;
+const MAX_VISIBLE_ROWS_PER_NODE = 32;
+
+export const DEFAULT_MAX_RENDERED_NODES = 220;
+export const DEFAULT_MAX_CHILDREN_PER_NODE = 45;
+export const WIDE_BRANCH_AUTO_COLLAPSE_THRESHOLD = 20;
 
 export interface BuildGraphOptions {
   direction: LayoutDirection;
@@ -33,6 +38,8 @@ export interface BuildGraphOptions {
   activeMatchNodeId?: string;
   highlightedNodeIds?: Set<string>;
   focusPath?: PathSegment[];
+  maxRenderedNodes?: number;
+  maxChildrenPerNode?: number;
 }
 
 function formatPrimitiveDisplay(val: unknown): string {
@@ -41,62 +48,104 @@ function formatPrimitiveDisplay(val: unknown): string {
   return String(val);
 }
 
-function countContainerNodes(value: unknown): number {
+/**
+ * Counts container nodes up to `limit` so huge datasets never stall traversal.
+ */
+export function countContainerNodesBounded(value: unknown, limit = 50000): number {
   if (isPrimitive(value)) return 0;
-  let count = 1;
-  if (Array.isArray(value)) {
-    for (const item of value) {
-      if (!isPrimitive(item)) count += countContainerNodes(item);
-    }
-  } else if (isPlainObject(value)) {
-    for (const v of Object.values(value)) {
-      if (!isPrimitive(v)) count += countContainerNodes(v);
+  let count = 0;
+  const stack: unknown[] = [value];
+  while (stack.length > 0 && count < limit) {
+    const curr = stack.pop();
+    if (isPrimitive(curr)) continue;
+    count++;
+    if (Array.isArray(curr)) {
+      for (let i = 0; i < curr.length; i++) {
+        if (!isPrimitive(curr[i])) stack.push(curr[i]);
+      }
+    } else if (isPlainObject(curr)) {
+      for (const v of Object.values(curr)) {
+        if (!isPrimitive(v)) stack.push(v);
+      }
     }
   }
   return count;
 }
 
+function getDirectContainerChildren(
+  value: unknown,
+  path: PathSegment[],
+): { key: string; seg: PathSegment; value: unknown }[] {
+  const out: { key: string; seg: PathSegment; value: unknown }[] = [];
+  if (Array.isArray(value)) {
+    for (let i = 0; i < value.length; i++) {
+      if (!isPrimitive(value[i])) {
+        out.push({ key: `[${i}]`, seg: i, value: value[i] });
+      }
+    }
+  } else if (isPlainObject(value)) {
+    for (const [k, v] of Object.entries(value)) {
+      if (!isPrimitive(v)) {
+        out.push({ key: k, seg: k, value: v });
+      }
+    }
+  }
+  // Suppress unused warning on path if needed
+  void path;
+  return out;
+}
+
+/**
+ * Computes an initial set of collapsed node IDs for large or wide datasets.
+ * Collapses wide branches (> 20 container children) and anything beyond the
+ * visible node budget so multi-megabyte JSON files render instantaneously.
+ */
 export function computeAutoCollapsedIds(
   data: unknown,
-  maxVisibleNodes = 160,
+  maxVisibleNodes = 120,
 ): Set<string> {
   const collapsed = new Set<string>();
-  const total = countContainerNodes(data);
-  if (total <= maxVisibleNodes) return collapsed;
+  const quickTotal = countContainerNodesBounded(data, maxVisibleNodes + 1);
+  if (quickTotal <= maxVisibleNodes) return collapsed;
 
-  // Breadth-first traversal to keep top levels visible and collapse deeper branches
   interface QueueItem {
     val: unknown;
     path: PathSegment[];
     depth: number;
   }
+
   const queue: QueueItem[] = [{ val: data, path: [], depth: 0 }];
-  let visited = 0;
+  let budgetedNodes = 1;
 
   while (queue.length > 0) {
     const current = queue.shift()!;
-    visited++;
     const nodeId = encodeNodeId(current.path);
+    const children = getDirectContainerChildren(current.val, current.path);
+    if (children.length === 0) continue;
 
-    if (visited > maxVisibleNodes || current.depth >= 3) {
-      if (!isPrimitive(current.val) && current.depth > 0) {
-        collapsed.add(nodeId);
-        continue;
-      }
+    const isTooWide = current.depth > 0 && children.length > WIDE_BRANCH_AUTO_COLLAPSE_THRESHOLD;
+    const isTooDeep = current.depth >= 2;
+    const exceedsBudget = budgetedNodes + children.length > maxVisibleNodes;
+
+    if (current.depth > 0 && (isTooWide || isTooDeep || exceedsBudget)) {
+      collapsed.add(nodeId);
+      continue;
     }
 
-    if (Array.isArray(current.val)) {
-      current.val.forEach((item, idx) => {
-        if (!isPrimitive(item)) {
-          queue.push({ val: item, path: [...current.path, idx], depth: current.depth + 1 });
-        }
-      });
-    } else if (isPlainObject(current.val)) {
-      for (const [k, v] of Object.entries(current.val)) {
-        if (!isPrimitive(v)) {
-          queue.push({ val: v, path: [...current.path, k], depth: current.depth + 1 });
-        }
+    // Even at root, if root has huge direct children, let graphBuilder truncate
+    // rather than queuing thousands of items into BFS.
+    const toEnqueue = children.slice(0, DEFAULT_MAX_CHILDREN_PER_NODE);
+    for (const child of toEnqueue) {
+      if (budgetedNodes >= maxVisibleNodes) {
+        collapsed.add(encodeNodeId([...current.path, child.seg]));
+        continue;
       }
+      budgetedNodes++;
+      queue.push({
+        val: child.value,
+        path: [...current.path, child.seg],
+        depth: current.depth + 1,
+      });
     }
   }
 
@@ -107,7 +156,7 @@ function measureNodeDimensions(data: VisNodeData): { width: number; height: numb
   const headerChars = data.label.length + 10;
   let maxLineChars = headerChars;
 
-  for (const row of data.rows.slice(0, 40)) {
+  for (const row of data.rows.slice(0, MAX_VISIBLE_ROWS_PER_NODE)) {
     const lineChars = row.key.length + row.displayValue.slice(0, 42).length + 4;
     if (lineChars > maxLineChars) maxLineChars = lineChars;
   }
@@ -123,7 +172,8 @@ function measureNodeDimensions(data: VisNodeData): { width: number; height: numb
 
   const visibleRowCount =
     data.rows.length > 0 ? data.rows.length : data.rawPrimitive !== undefined ? 1 : 1;
-  const height = HEADER_HEIGHT + visibleRowCount * ROW_HEIGHT + FOOTER_PADDING;
+  const extraFooter = data.truncatedChildrenCount && data.truncatedChildrenCount > 0 ? 22 : 0;
+  const height = HEADER_HEIGHT + visibleRowCount * ROW_HEIGHT + FOOTER_PADDING + extraFooter;
 
   return { width, height };
 }
@@ -136,9 +186,12 @@ export function buildGraph(data: unknown, options: BuildGraphOptions): VisGraph 
     return { nodes: [], edges: [], totalNodesInData: 0, autoCollapsedCount: 0 };
   }
 
+  const maxRenderedNodes = options.maxRenderedNodes ?? DEFAULT_MAX_RENDERED_NODES;
+  const maxChildrenPerNode = options.maxChildrenPerNode ?? DEFAULT_MAX_CHILDREN_PER_NODE;
   const query = (options.searchQuery ?? '').trim().toLowerCase();
   const rawNodes: { id: string; width: number; height: number; data: VisNodeData }[] = [];
   const rawEdges: LaidOutEdge[] = [];
+  let truncatedAny = false;
 
   function visit(
     value: unknown,
@@ -185,39 +238,47 @@ export function buildGraph(data: unknown, options: BuildGraphOptions): VisGraph 
 
     const rows: NodePropertyRow[] = [];
     const childBranches: { key: string; seg: PathSegment; value: unknown }[] = [];
+    let totalRowCount = 0;
 
     if (Array.isArray(value)) {
-      value.forEach((item, idx) => {
+      for (let idx = 0; idx < value.length; idx++) {
+        const item = value[idx];
         if (isPrimitive(item)) {
-          const disp = formatPrimitiveDisplay(item);
-          rows.push({
-            key: `[${idx}]`,
-            rawKey: idx,
-            value: item,
-            displayValue: disp,
-            type: getPrimitiveType(item),
-            path: [...path, idx],
-            isColor: typeof item === 'string' && HEX_COLOR_RE.test(item.trim()),
-            isUrl: typeof item === 'string' && URL_RE.test(item.trim()),
-          });
+          totalRowCount++;
+          if (rows.length < MAX_VISIBLE_ROWS_PER_NODE) {
+            const disp = formatPrimitiveDisplay(item);
+            rows.push({
+              key: `[${idx}]`,
+              rawKey: idx,
+              value: item,
+              displayValue: disp,
+              type: getPrimitiveType(item),
+              path: [...path, idx],
+              isColor: typeof item === 'string' && HEX_COLOR_RE.test(item.trim()),
+              isUrl: typeof item === 'string' && URL_RE.test(item.trim()),
+            });
+          }
         } else {
           childBranches.push({ key: `[${idx}]`, seg: idx, value: item });
         }
-      });
+      }
     } else if (isPlainObject(value)) {
       for (const [k, v] of Object.entries(value)) {
         if (isPrimitive(v)) {
-          const disp = formatPrimitiveDisplay(v);
-          rows.push({
-            key: k,
-            rawKey: k,
-            value: v,
-            displayValue: disp,
-            type: getPrimitiveType(v),
-            path: [...path, k],
-            isColor: typeof v === 'string' && HEX_COLOR_RE.test(v.trim()),
-            isUrl: typeof v === 'string' && URL_RE.test(v.trim()),
-          });
+          totalRowCount++;
+          if (rows.length < MAX_VISIBLE_ROWS_PER_NODE) {
+            const disp = formatPrimitiveDisplay(v);
+            rows.push({
+              key: k,
+              rawKey: k,
+              value: v,
+              displayValue: disp,
+              type: getPrimitiveType(v),
+              path: [...path, k],
+              isColor: typeof v === 'string' && HEX_COLOR_RE.test(v.trim()),
+              isUrl: typeof v === 'string' && URL_RE.test(v.trim()),
+            });
+          }
         } else {
           childBranches.push({ key: k, seg: k, value: v });
         }
@@ -226,10 +287,15 @@ export function buildGraph(data: unknown, options: BuildGraphOptions): VisGraph 
 
     const hasChildren = childBranches.length > 0;
     const collapsed = hasChildren && options.collapsedIds.has(id);
-    const descendantCount = childBranches.reduce(
-      (sum, branch) => sum + Math.max(1, countContainerNodes(branch.value)),
-      0,
-    );
+
+    // Fast O(1) direct child count when large, bounded count when small
+    const descendantCount =
+      childBranches.length > 30
+        ? childBranches.length
+        : childBranches.reduce(
+            (sum, branch) => sum + Math.max(1, countContainerNodesBounded(branch.value, 500)),
+            0,
+          );
 
     const rowMatch =
       query.length > 0 &&
@@ -241,6 +307,17 @@ export function buildGraph(data: unknown, options: BuildGraphOptions): VisGraph 
         ));
 
     const isMatch = rowMatch || Boolean(options.highlightedNodeIds?.has(id));
+
+    const remainingBudget = Math.max(0, maxRenderedNodes - rawNodes.length - 1);
+    const allowedChildren = collapsed
+      ? 0
+      : Math.min(childBranches.length, maxChildrenPerNode, remainingBudget);
+    const truncatedChildrenCount = collapsed
+      ? 0
+      : Math.max(0, childBranches.length - allowedChildren) +
+        Math.max(0, totalRowCount - rows.length);
+
+    if (truncatedChildrenCount > 0) truncatedAny = true;
 
     const nodeData: VisNodeData = {
       id,
@@ -255,6 +332,7 @@ export function buildGraph(data: unknown, options: BuildGraphOptions): VisGraph 
           ? Object.keys(value).length
           : 0,
       descendantCount,
+      truncatedChildrenCount,
       collapsed,
       hasChildren,
       isRoot,
@@ -267,8 +345,15 @@ export function buildGraph(data: unknown, options: BuildGraphOptions): VisGraph 
     const dims = measureNodeDimensions(nodeData);
     rawNodes.push({ id, ...dims, data: nodeData });
 
-    if (!collapsed) {
-      for (const branch of childBranches) {
+    if (!collapsed && allowedChildren > 0) {
+      for (let i = 0; i < allowedChildren; i++) {
+        if (rawNodes.length >= maxRenderedNodes) {
+          nodeData.truncatedChildrenCount =
+            (nodeData.truncatedChildrenCount ?? 0) + (allowedChildren - i);
+          truncatedAny = true;
+          break;
+        }
+        const branch = childBranches[i];
         const childId = visit(
           branch.value,
           [...path, branch.seg],
@@ -343,7 +428,7 @@ export function buildGraph(data: unknown, options: BuildGraphOptions): VisGraph 
   return {
     nodes,
     edges: rawEdges,
-    totalNodesInData: countContainerNodes(rootValue),
-    autoCollapsedCount: options.collapsedIds.size,
+    totalNodesInData: countContainerNodesBounded(rootValue, 50000),
+    autoCollapsedCount: options.collapsedIds.size + (truncatedAny ? 1 : 0),
   };
 }

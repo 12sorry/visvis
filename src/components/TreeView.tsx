@@ -57,6 +57,8 @@ function subtreeMatches(label: string, val: unknown, q: string): boolean {
   return false;
 }
 
+const TREE_PAGE_SIZE = 80;
+
 const TreeRow: React.FC<TreeRowProps> = ({
   label,
   value,
@@ -72,6 +74,7 @@ const TreeRow: React.FC<TreeRowProps> = ({
 }) => {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState('');
+  const [visibleLimit, setVisibleLimit] = useState(TREE_PAGE_SIZE);
   const id = encodeNodeId(path);
   const scalar = isPrimitive(value);
   const isArr = Array.isArray(value);
@@ -224,7 +227,7 @@ const TreeRow: React.FC<TreeRowProps> = ({
 
       {!scalar && !isCollapsed && (
         <div>
-          {children.map((child) => (
+          {children.slice(0, visibleLimit).map((child) => (
             <TreeRow
               key={[...path, child.seg].join('/')}
               label={child.key}
@@ -240,24 +243,66 @@ const TreeRow: React.FC<TreeRowProps> = ({
               onCopyText={onCopyText}
             />
           ))}
+          {children.length > visibleLimit && (
+            <button
+              type="button"
+              onClick={() => setVisibleLimit((n) => n + TREE_PAGE_SIZE)}
+              className="my-1 px-2.5 py-1 rounded-md text-[11px] font-mono font-medium cursor-pointer"
+              style={{
+                marginLeft: `${(depth + 1) * 18 + 8}px`,
+                backgroundColor: 'var(--accent-soft)',
+                color: 'var(--accent-primary)',
+              }}
+            >
+              +{Math.min(TREE_PAGE_SIZE, children.length - visibleLimit)} / {children.length - visibleLimit} more...
+            </button>
+          )}
         </div>
       )}
     </div>
   );
 };
 
-function collectAllContainerIds(val: unknown, path: PathSegment[] = []): string[] {
-  if (isPrimitive(val)) return [];
-  const ids: string[] = [];
-  if (path.length > 0) ids.push(encodeNodeId(path));
+function collectAllContainerIds(
+  val: unknown,
+  path: PathSegment[] = [],
+  limit = 2000,
+  out: string[] = [],
+): string[] {
+  if (isPrimitive(val) || out.length >= limit) return out;
+  if (path.length > 0) out.push(encodeNodeId(path));
   if (Array.isArray(val)) {
-    val.forEach((item, idx) => ids.push(...collectAllContainerIds(item, [...path, idx])));
+    for (let idx = 0; idx < val.length && out.length < limit; idx++) {
+      collectAllContainerIds(val[idx], [...path, idx], limit, out);
+    }
   } else if (isPlainObject(val)) {
     for (const [k, v] of Object.entries(val)) {
-      ids.push(...collectAllContainerIds(v, [...path, k]));
+      if (out.length >= limit) break;
+      collectAllContainerIds(v, [...path, k], limit, out);
     }
   }
-  return ids;
+  return out;
+}
+
+function collectInitialCollapsedForLargeTree(val: unknown): Set<string> {
+  const collapsed = new Set<string>();
+  if (isPlainObject(val)) {
+    for (const [k, v] of Object.entries(val)) {
+      if (!isPrimitive(v)) {
+        const size = Array.isArray(v)
+          ? v.length
+          : isPlainObject(v)
+            ? Object.keys(v).length
+            : 0;
+        if (size > 20) collapsed.add(encodeNodeId([k]));
+      }
+    }
+  } else if (Array.isArray(val) && val.length > 20) {
+    val.slice(0, 200).forEach((item, idx) => {
+      if (!isPrimitive(item)) collapsed.add(encodeNodeId([idx]));
+    });
+  }
+  return collapsed;
 }
 
 export const TreeView: React.FC<TreeViewProps> = ({
@@ -269,7 +314,9 @@ export const TreeView: React.FC<TreeViewProps> = ({
   onCopyText,
 }) => {
   const [search, setSearch] = useState('');
-  const [collapsedSet, setCollapsedSet] = useState<Set<string>>(new Set());
+  const [collapsedSet, setCollapsedSet] = useState<Set<string>>(() =>
+    collectInitialCollapsedForLargeTree(data),
+  );
 
   const allIds = useMemo(() => collectAllContainerIds(data), [data]);
 
